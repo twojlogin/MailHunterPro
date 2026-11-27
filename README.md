@@ -54,29 +54,26 @@ Archive directory: [MailHunterPro/_smieci](https://github.com/twojlogin/MailHunt
 
 ## Demo / Run locally
 
-Minimum steps to run the web dashboard locally (safe for demos):
-
-1. Create a virtualenv and install requirements:
-
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+./run.sh
 ```
 
-2. Start the web dashboard (preferred port 5001):
+Skrypt tworzy `.venv` (jeśli brak), instaluje zależności i uruchamia dashboard.  
+Domyślnie serwer słucha na **`127.0.0.1`** (lokalnie), port startowy **`5001`** (jeśli zajęty, wybiera kolejny wolny w zakresie 5001..5050).
+
+Przydatne opcje:
 
 ```bash
-MAILHUNTER_PORT=5001 .venv/bin/python web/server.py
-# or to force start even if a lockfile exists:
-.venv/bin/python web/server.py --force
+MAILHUNTER_PORT=5055 ./run.sh
+MAILHUNTER_HOST=127.0.0.1 ./run.sh
+./run.sh --force   # wymuś start, jeśli stary lockfile został
 ```
 
-If port 5001 is busy the server will try the next available port in the range 5001..5050 and print the chosen port.
-
-Notes:
-- Use `.env.example` as a guide for environment configuration; do not commit real secrets.
-- The server creates a runtime lockfile at `data/mailhunter.lock` to prevent accidental multiple instances. Use `--force` to override the lock when you know it's safe.
-- Generated reports are stored under `data/reports/` — do not commit those files.
+Uwagi:
+- Nie wystawiaj dashboardu publicznie bez świadomej konfiguracji; domyślnie ma działać lokalnie.
+- Używaj `.env.example` jako wzoru konfiguracji; nie commituj prawdziwych sekretów.
+- Lockfile runtime: `data/mailhunter.lock`. `--force` używaj tylko, gdy wiesz, że to bezpieczne.
+- Raporty są zapisywane lokalnie w `data/reports/` — nie commituj ich.
 
 ---
 

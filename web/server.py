@@ -313,7 +313,7 @@ def _free_port(preferred):
 def _parse_args():
     parser = argparse.ArgumentParser(description='MailHunterPro dashboard')
     parser.add_argument('--port', type=int, default=int(os.environ.get('MAILHUNTER_PORT', '5001')))
-    parser.add_argument('--host', default='0.0.0.0')
+    parser.add_argument('--host', default=os.environ.get('MAILHUNTER_HOST', '127.0.0.1'))
     parser.add_argument('--force', action='store_true', help='Force start even if another MailHunterPro instance is running')
     return parser.parse_args()
 
