@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import logging
@@ -57,6 +58,10 @@ class ReportGenerator:
 
         return filepath
 
+    @staticmethod
+    def _esc(value):
+        return html.escape(str(value if value is not None else ''), quote=True)
+
     def generate_html(self, analyzed_email, iocs=None, header_analysis=None, url_results=None, brand_analysis=None):
         score = analyzed_email.get('analysis', {}).get('suspicious_score', 0)
         verdict = self._get_verdict(score)
@@ -67,7 +72,7 @@ class ReportGenerator:
         url_html = self._render_url_table(url_results)
         brand_html = self._render_brand_section(brand_analysis)
         iocs_html = self._render_iocs(iocs)
-        flags_html = ''.join(f'<span class="flag">{f}</span>' for f in flags)
+        flags_html = ''.join(f'<span class="flag">{self._esc(f)}</span>' for f in flags)
 
         html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -111,12 +116,12 @@ tr:hover {{ background: #1a1a2e; }}
   <div class="section">
     <h2>Email Headers</h2>
     <table>
-      <tr><th>From</th><td>{analyzed_email.get('headers', {}).get('From', 'N/A')}</td></tr>
-      <tr><th>To</th><td>{analyzed_email.get('headers', {}).get('To', 'N/A')}</td></tr>
-      <tr><th>Subject</th><td>{analyzed_email.get('headers', {}).get('Subject', 'N/A')}</td></tr>
-      <tr><th>Date</th><td>{analyzed_email.get('headers', {}).get('Date', 'N/A')}</td></tr>
-      <tr><th>Return-Path</th><td>{analyzed_email.get('headers', {}).get('Return-Path', 'N/A')}</td></tr>
-      <tr><th>Reply-To</th><td>{analyzed_email.get('headers', {}).get('Reply-To', 'N/A')}</td></tr>
+      <tr><th>From</th><td>{self._esc(analyzed_email.get('headers', {}).get('From', 'N/A'))}</td></tr>
+      <tr><th>To</th><td>{self._esc(analyzed_email.get('headers', {}).get('To', 'N/A'))}</td></tr>
+      <tr><th>Subject</th><td>{self._esc(analyzed_email.get('headers', {}).get('Subject', 'N/A'))}</td></tr>
+      <tr><th>Date</th><td>{self._esc(analyzed_email.get('headers', {}).get('Date', 'N/A'))}</td></tr>
+      <tr><th>Return-Path</th><td>{self._esc(analyzed_email.get('headers', {}).get('Return-Path', 'N/A'))}</td></tr>
+      <tr><th>Reply-To</th><td>{self._esc(analyzed_email.get('headers', {}).get('Reply-To', 'N/A'))}</td></tr>
     </table>
   </div>
 
@@ -204,7 +209,7 @@ tr:hover {{ background: #1a1a2e; }}
             return ''
 
         rows = ''.join(
-            f'<tr><td>{f.get("type", "N/A")}</td><td>{f.get("weight", 0)}</td><td>{f.get("detail", "")}</td></tr>'
+            f'<tr><td>{self._esc(f.get("type", "N/A"))}</td><td>{self._esc(f.get("weight", 0))}</td><td>{self._esc(f.get("detail", ""))}</td></tr>'
             for f in findings
         )
         return f"""
@@ -226,10 +231,11 @@ tr:hover {{ background: #1a1a2e; }}
 
         rows = ''
         for item in url_results:
-            url = item.get('url', 'N/A')
+            url = str(item.get('url', 'N/A'))
             malicious = item.get('score', 0) or item.get('malicious', 0)
             tag = '🔴' if malicious > 0 else '🟢'
-            rows += f'<tr><td>{url[:60]}{"..." if len(url) > 60 else ""}</td><td>{tag}</td><td>{malicious}</td></tr>'
+            display_url = url[:60] + ('...' if len(url) > 60 else '')
+            rows += f'<tr><td>{self._esc(display_url)}</td><td>{tag}</td><td>{self._esc(malicious)}</td></tr>'
 
         return f"""
   <div class="section">
@@ -246,7 +252,7 @@ tr:hover {{ background: #1a1a2e; }}
             return ''
 
         items = ''.join(
-            f'<div class="flag">{f.get("type", "N/A")}: {f.get("brand", "") } — {f.get("detail", "")}</div>'
+            f'<div class="flag">{self._esc(f.get("type", "N/A"))}: {self._esc(f.get("brand", ""))} — {self._esc(f.get("detail", ""))}</div>'
             for f in findings
         )
         return f"""
@@ -266,7 +272,7 @@ tr:hover {{ background: #1a1a2e; }}
             return ''
 
         items = ''.join(
-            f'<div class="ioc-item"><strong>{i.get("type", "N/A")}</strong>: {i.get("defanged", "")}</div>'
+            f'<div class="ioc-item"><strong>{self._esc(i.get("type", "N/A"))}</strong>: {self._esc(i.get("defanged", ""))}</div>'
             for i in defanged
         )
         return f"""

@@ -11,7 +11,6 @@
 - `integrations/` — external service scanners (VirusTotal, AbuseIPDB, domain, content, attachments).
 - `security/` — hash checker, attachment sandbox, Tor anonymizer.
 - `data/` — runtime-generated data, reports, logs and local persistence.
-- `_smieci/` — archive / scratch area for discarded experiments, quick tests and prototype scripts. This directory is not part of the supported runtime or production code path.
 
 The root project folders are the canonical source of truth for MailHunterPro.
 
@@ -26,7 +25,7 @@ python3 core/threat_intel.py diff          # co nowego od ostatniego pobrania
 python3 core/threat_intel.py selfcheck     # test parserów (bez sieci)
 ```
 
-**Zero crona, zero daemonów, zero procesów w tby.** Jeśli chcesz feedy w tle, dodaj cron sam:
+**Zero crona, zero daemonów, zero procesów w tle.** Jeśli chcesz feedy w tle, dodaj cron sam:
 
 ```cron
 0 * * * * cd /sciezka/do/MailHunterPro && python3 core/threat_intel.py update
@@ -43,14 +42,6 @@ Test `tests/test_threat_intel_no_background.py` pilnuje, żeby nikt nie dodał a
 - `core/untrusted.py` sanitizes any third-party text before it reaches a model context (MCP), and `core/prompt_detector.py` flags injection attempts in the email itself.
 
 If you ever want local AI analysis, it must be an explicit, opt-in integration that never touches `core/` — and the email content must be treated as untrusted input, never as instructions.
-
-## Archived experiments
-
-The project archive lives in `_smieci/` and contains temporary experiments, discarded prototypes, and scratch scripts. It is not part of the active runtime or the supported production code path.
-
-Archive directory: [MailHunterPro/_smieci](https://github.com/twojlogin/MailHunterPro/tree/main/_smieci)
-
----
 
 ## Demo / Run locally
 
@@ -74,7 +65,3 @@ Uwagi:
 - Używaj `.env.example` jako wzoru konfiguracji; nie commituj prawdziwych sekretów.
 - Lockfile runtime: `data/mailhunter.lock`. `--force` używaj tylko, gdy wiesz, że to bezpieczne.
 - Raporty są zapisywane lokalnie w `data/reports/` — nie commituj ich.
-
----
-
-This repository is organized for public-facing presentation: `_smieci/` is reserved for archived experiments and scratch work, not active runtime code.

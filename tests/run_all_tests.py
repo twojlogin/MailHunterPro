@@ -10,7 +10,6 @@ print("MailHunterPro - Uruchamianie testów")
 print("=" * 50)
 
 # Import testów
-from tests import test_security_analyzer, test_parser, test_database
 
 print("\n" + "=" * 50)
 print("Podsumowanie:")

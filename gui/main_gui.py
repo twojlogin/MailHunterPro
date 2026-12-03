@@ -4,7 +4,6 @@ from tkinter import ttk, messagebox, scrolledtext
 import threading
 import logging
 from datetime import datetime, timedelta
-import sys
 import os
 
 # Import modułów MailHunter
@@ -372,7 +371,6 @@ class MailHunterGUI:
     
     def _update_folder_combo(self, folders):
         """Aktualizuje listę folderów w combo box"""
-        folder_combo = None
         for widget in self.root.winfo_children():
             # Znajdź combo box (uproszczone)
             pass
@@ -587,7 +585,7 @@ class MailHunterGUI:
             if key in self.stats_labels:
                 self.stats_labels[key].config(text=str(value))
     
-    def show_email_details(self, event=None):
+    def show_email_details(self, _event=None):
         """Pokazuje szczegóły wybranej wiadomości"""
         selection = self.results_tree.selection()
         if not selection:
@@ -674,7 +672,7 @@ def main():
     
     # Uruchomienie GUI
     root = tk.Tk()
-    app = MailHunterGUI(root)
+    MailHunterGUI(root)
     root.mainloop()
 
 if __name__ == "__main__":

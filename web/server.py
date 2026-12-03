@@ -2,14 +2,15 @@
 import argparse
 import json
 import os
-import signal
+import secrets
+import shutil
 import socket
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, jsonify, render_template, request, send_file, session
+from werkzeug.utils import secure_filename
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -27,6 +28,24 @@ from core.url_reputation import URLReputation
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
+app.config['MAX_CONTENT_LENGTH'] = 25 * 1024 * 1024
+
+
+def _get_csrf_token():
+    token = session.get('_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_csrf_token'] = token
+    return token
+
+
+@app.before_request
+def _csrf_protect():
+    if request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        token = session.get('_csrf_token')
+        sent = request.headers.get('X-CSRF-Token', '')
+        if not token or not sent or not secrets.compare_digest(str(token), str(sent)):
+            return jsonify({'error': 'Invalid CSRF token'}), 403
 
 config = MailHunterConfig()
 db = MailHunterDB()
@@ -51,7 +70,7 @@ batch_analyzer = BatchAnalyzer(
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', csrf_token=_get_csrf_token())
 
 
 @app.route('/api/ping')
@@ -172,30 +191,44 @@ def batch_analyze():
 
     import tempfile
 
-    temp_dir = tempfile.mkdtemp()
-    files = request.files.getlist('files')
+    temp_dir = tempfile.mkdtemp(prefix='mailhunter_batch_')
+    try:
+        files = request.files.getlist('files')
+        saved = 0
 
-    for f in files:
-        if f.filename.endswith('.eml'):
-            filepath = os.path.join(temp_dir, f.filename)
+        for f in files:
+            if not f or not f.filename:
+                continue
+            if not f.filename.lower().endswith('.eml'):
+                continue
+            safe_name = secure_filename(f.filename)
+            if not safe_name or not safe_name.lower().endswith('.eml'):
+                continue
+            filepath = os.path.join(temp_dir, safe_name)
             f.save(filepath)
+            saved += 1
 
-    results = batch_analyzer.analyze_directory(temp_dir)
-    summary = batch_analyzer.generate_summary(results)
+        if saved == 0:
+            return jsonify({'error': 'No valid .eml files provided'}), 400
 
-    for r in results:
-        r.pop('parsed', None)
+        results = batch_analyzer.analyze_directory(temp_dir)
+        summary = batch_analyzer.generate_summary(results)
 
-    return jsonify({
-        'summary': summary,
-        'results': [{
-            'file': os.path.basename(r['file']),
-            'score': r['score'],
-            'verdict': r['verdict'],
-            'flags': r['flags'],
-            'report_html': r['report_html'],
-        } for r in results],
-    })
+        for r in results:
+            r.pop('parsed', None)
+
+        return jsonify({
+            'summary': summary,
+            'results': [{
+                'file': os.path.basename(r['file']),
+                'score': r['score'],
+                'verdict': r['verdict'],
+                'flags': r['flags'],
+                'report_html': r['report_html'],
+            } for r in results],
+        })
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 @app.route('/api/report/<path:filename>')
@@ -215,15 +248,23 @@ def get_report(filename):
 
 @app.route('/api/blacklist', methods=['POST'])
 def add_blacklist():
-    data = request.json or {}
-    db.add_to_blacklist(data['type'], data['value'], data.get('reason', ''))
+    data = request.get_json(silent=True) or {}
+    item_type = data.get('type')
+    value = data.get('value')
+    if not isinstance(item_type, str) or not item_type.strip() or not isinstance(value, str) or not value.strip():
+        return jsonify({'error': 'Missing or invalid type/value'}), 400
+    db.add_to_blacklist(item_type.strip(), value.strip(), str(data.get('reason', '') or ''))
     return jsonify({'status': 'ok'})
 
 
 @app.route('/api/whitelist', methods=['POST'])
 def add_whitelist():
-    data = request.json or {}
-    db.add_to_whitelist(data['type'], data['value'], data.get('notes', ''))
+    data = request.get_json(silent=True) or {}
+    item_type = data.get('type')
+    value = data.get('value')
+    if not isinstance(item_type, str) or not item_type.strip() or not isinstance(value, str) or not value.strip():
+        return jsonify({'error': 'Missing or invalid type/value'}), 400
+    db.add_to_whitelist(item_type.strip(), value.strip(), str(data.get('notes', '') or ''))
     return jsonify({'status': 'ok'})
 
 

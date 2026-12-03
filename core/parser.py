@@ -1,10 +1,5 @@
-import email
 import re
-import base64
-import quopri
 import logging
-import json
-import time
 from datetime import datetime
 from email.header import decode_header
 from bs4 import BeautifulSoup

@@ -56,7 +56,7 @@ def test_parse_attachments():
         "--boundary--"
     )
     
-    result = parser.parse_message(msg)
+    parser.parse_message(msg)
     # Powinien obsłużyć boundary
     print("✅ Attachments parsing OK")
 

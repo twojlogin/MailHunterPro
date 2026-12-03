@@ -1,6 +1,5 @@
 import configparser
 import os
-import logging
 from cryptography.fernet import Fernet
 
 # Definiuje absolutny korzeń projektu jako katalog Nadrzędny do folderu /core

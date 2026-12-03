@@ -294,8 +294,6 @@ class HiddenContentDetector:
 
         for element in soup.find_all(True):
             style = element.get('style', '').lower()
-            classes = ' '.join(element.get('class', []))
-            element_str = str(element)[:200]
 
             if 'display:none' in style.replace(' ', '') or 'display: none' in style:
                 if element.name in ['div', 'span', 'p', 'a', 'input', 'form', 'button']:

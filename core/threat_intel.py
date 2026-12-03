@@ -51,7 +51,6 @@ import ssl
 import sys
 import time
 import urllib.request
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 

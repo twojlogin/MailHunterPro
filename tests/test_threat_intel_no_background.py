@@ -4,7 +4,6 @@ Zero crona, zero daemonów, zero auto-startu. Feed pobierany tylko komendą
 `python threat_intel.py update` — wtedy i tylko wtedy.
 """
 import pathlib
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 

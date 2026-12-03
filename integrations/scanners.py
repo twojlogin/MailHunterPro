@@ -3,8 +3,6 @@
 Integracja z VirusTotal API
 """
 
-import requests
-import time
 import logging
 import hashlib
 
@@ -362,7 +360,7 @@ class AttachmentScanner:
             '.zip', '.rar', '.7z', '.tar', '.gz', '.bz2'
         ]
     
-    def scan_attachment(self, attachment_data, email_content=None):
+    def scan_attachment(self, attachment_data, _email_content=None):
         """Skanuje załącznik"""
         result = {
             'filename': attachment_data['filename'],
@@ -520,7 +518,6 @@ Narzędzie do hurtowego czyszczenia skrzynki
 """
 
 import logging
-from datetime import datetime
 
 class EmailCleaner:
     def __init__(self, email_client, database):
@@ -562,7 +559,7 @@ class EmailCleaner:
         
         return deleted_count
     
-    def move_to_folder(self, account, source_folder, dest_folder, min_score=50):
+    def move_to_folder(self, account, _source_folder, _dest_folder, min_score=50):
         """Przenosi podejrzane wiadomości do innego folderu"""
         # TODO: Implementacja przenoszenia wiadomości
         pass

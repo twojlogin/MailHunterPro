@@ -116,7 +116,6 @@ class PromptDetector:
 
         body_text = parsed_email.get('body', {}).get('text', '')
         body_html = parsed_email.get('body', {}).get('html', '')
-        headers = parsed_email.get('headers', {})
 
         text_score, text_findings = self._check_text_content(body_text)
         score += text_score

@@ -1,6 +1,5 @@
 import re
 import logging
-import base64
 from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 
@@ -164,8 +163,6 @@ class TrackerDetector:
     def _detect_tracking_redirects(self, html, text):
         score = 0
         findings = []
-
-        content = html + ' ' + text
 
         meta_refresh = re.findall(r'<meta[^>]+http-equiv=["\']?refresh["\']?[^>]+content=["\']?\d+;\s*url=([^"\'>\s]+)', html, re.IGNORECASE)
         for url in meta_refresh:

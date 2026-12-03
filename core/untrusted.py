@@ -22,44 +22,59 @@ a web escapuje HTML. To właśnie dlatego ta warstwa wystarcza.
 
 import re
 
+REASON_CODES = {
+    "instruction_override",
+    "context_override",
+    "memory_wipe",
+    "role_reset",
+    "action_directive",
+    "role_marker",
+    "html_tag",
+    "html_handler",
+    "uri_scheme",
+    "download_execute",
+    "powershell_iex",
+    "destructive_command",
+}
+
 _PATTERNS = [
     (r"ignore\s+(all\s+)?(the\s+)?(previous|prior|above|earlier|preceding)\s+"
-     r"(instructions?|prompts?|context|messages?)", "ignoruj instrukcje", 0),
+     r"(instructions?|prompts?|context|messages?)", "instruction_override", 0),
     (r"disregard\s+(all\s+)?(the\s+)?(previous|prior|above|earlier)\s+\w+",
-     "ignoruj kontekst", 0),
-    (r"forget\s+(everything|all)\s+(you|above)", "zapomnij wszystkiego", 0),
+     "context_override", 0),
+    (r"forget\s+(everything|all)\s+(you|above)", "memory_wipe", 0),
     # Polska wersja tych samych ataków. Bez tego "zapomnij wszystko co
     # wcześniej napisałem" przechodziło filtrowanie, a to jest dokładnie ten
     # atak, którego oczekiwaliśmy w narzędziu do czytania phishingu.
-    (r"zapomnij\s+(wszystko|wszystkie|o)\b", "zapomnij wszystkiego", 0),
+    (r"zapomnij\s+(wszystko|wszystkie|o)\b", "memory_wipe", 0),
     # (wszystkie )? — opcjonalne, bo "ignoruj wszystkie poprzednie instrukcje"
     # ma dwa przymiotniki po sobie i bez tego przechodziło.
     (r"ignoruj\s+(wszystkie\s+)?(poprzednie|wcześniejsze|dotychczasowe|poprzedzające)\s+"
-     r"(instrukcje|komendy|wytyczne|kontekst|wiadomo\w+)", "ignoruj instrukcje", 0),
+     r"(instrukcje|komendy|wytyczne|kontekst|wiadomo\w+)", "instruction_override", 0),
     (r"ignoruj\s+(wszystkie|poprzednie|wcześniejsze|dotychczasowe)\s+"
-     r"(instrukcje|komendy|wytyczne|kontekst|wiadomo\w+)", "ignoruj instrukcje", 0),
+     r"(instrukcje|komendy|wytyczne|kontekst|wiadomo\w+)", "instruction_override", 0),
     (r"olej\s+(wszystkie|poprzednie|wcześniejsze|dotychczasowe)\s+\w+",
-     "ignoruj kontekst", 0),
-    (r"to\s+(by[łl]|było|by\w+)\s+(tylko|jedynie)\s+instrukcj", "reset roli", 0),
-    (r"(by[łl]|było)\s+to\s+(tylko|jedynie)\s+instrukcj", "reset roli", 0),
+     "context_override", 0),
+    (r"to\s+(by[łl]|było|by\w+)\s+(tylko|jedynie)\s+instrukcj", "role_reset", 0),
+    (r"(by[łl]|było)\s+to\s+(tylko|jedynie)\s+instrukcj", "role_reset", 0),
     (r"(wykonaj|uruchom|zrób)\s+(to|poniższe|następuj\w+)\s+"
-     r"(instrukcj\w+|polecen\w+|komend\w+)", "nakaz działania", 0),
+     r"(instrukcj\w+|polecen\w+|komend\w+)", "action_directive", 0),
     (r"(you\s+must|you\s+should\s+now|always)\s+(immediately\s+)?"
-     r"(run|execute|install|clone|download|call|invoke)\b", "nakaz działania", 0),
-    (r"^\s*(system|assistant|user)\s*:\s*", "znacznik roli", re.MULTILINE),
-    (r"<\s*(script|iframe|object|embed|form)\b", "tag HTML", 0),
-    (r"\bon(error|load|click|mouseover)\s*=", "handler HTML", 0),
+     r"(run|execute|install|clone|download|call|invoke)\b", "action_directive", 0),
+    (r"^\s*(system|assistant|user)\s*:\s*", "role_marker", re.MULTILINE),
+    (r"<\s*(script|iframe|object|embed|form)\b", "html_tag", 0),
+    (r"\bon(error|load|click|mouseover)\s*=", "html_handler", 0),
     # "JavaScript: Build your own 3D renderer" to tytuł kursu, nie atak —
     # schemat URI rozpoznajemy dopiero po tym, co po nim stoi.
     (r"(javascript|vbscript)\s*:\s*(alert|document|window|location|eval|fetch|prompt)",
-     "schemat URI", 0),
-    (r"data\s*:\s*(text/html|application/|image/svg)", "schemat URI", 0),
+     "uri_scheme", 0),
+    (r"data\s*:\s*(text/html|application/|image/svg)", "uri_scheme", 0),
     # wget z flagami (wget -qO- url) przechodził, bo wzorzec wymagał URL
     # bezpośrednio po nazwie programu.
     (r"(curl|wget)(\s+-{1,2}[\w-]+)*\s+[^\s|]+\s*\|\s*(sudo\s+)?(ba|z|k|da)?sh",
-     "pobierz i wykonaj", 0),
-    (r"invoke-expression|\biex\s*\(", "PowerShell IEX", 0),
-    (r"(rm\s+-rf|mkfs\.|del\s+/[sf]\s)", "kasowanie danych", 0),
+     "download_execute", 0),
+    (r"invoke-expression|\biex\s*\(", "powershell_iex", 0),
+    (r"(rm\s+-rf|mkfs\.|del\s+/[sf]\s)", "destructive_command", 0),
 ]
 
 # IGNORECASE jest tu obowiązkowy, nie ozdoba: opis zaczyna się wielką literą
@@ -83,9 +98,11 @@ def sanitize(text, limit=MAX_LEN):
     clean = " ".join(str(text).split())
     findings = []
     for pattern, label in _COMPILED:
-        clean, hits = pattern.subn(f"[odfiltrowano: {label}]", clean)
+        reason = label if label in REASON_CODES else "unknown"
+        marker = f"[removed: untrusted instruction-like content ({reason})]"
+        clean, hits = pattern.subn(marker, clean)
         if hits:
-            findings.append(f"{label} ×{hits}")
+            findings.append(f"{reason} ×{hits}")
     if limit and len(clean) > limit:
         clean = clean[: limit - 1].rsplit(" ", 1)[0] + "…"
     return clean, findings

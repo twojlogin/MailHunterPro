@@ -2,7 +2,6 @@ import imaplib
 import email
 import ssl
 import logging
-from datetime import datetime, timedelta
 
 from core.config import PROVIDERS
 

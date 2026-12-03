@@ -1,6 +1,5 @@
 import re
 import logging
-from urllib.parse import urlparse
 
 _DISPLAY_RE = re.compile(r'^"?([^"<]+)"?\s*<')
 _DOMAIN_RE = re.compile(r'@([\w\.-]+)')

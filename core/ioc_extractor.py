@@ -1,8 +1,6 @@
 import re
-import hashlib
 import logging
 from urllib.parse import urlparse
-import base64
 
 class IOCExtractor:
     def __init__(self):
@@ -21,7 +19,6 @@ class IOCExtractor:
         body_text = parsed_email.get('body', {}).get('text', '')
         body_html = parsed_email.get('body', {}).get('html', '')
         headers = parsed_email.get('headers', {})
-        attachments = parsed_email.get('attachments', [])
 
         content = body_text + ' ' + body_html
 

@@ -9,7 +9,6 @@ Test pilnuje, że żaden moduł w core/ nie importuje bibliotek AI/LLM.
 """
 import ast
 import pathlib
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CORE = ROOT / "core"

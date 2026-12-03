@@ -1,6 +1,5 @@
 import re
 import logging
-from urllib.parse import urlparse
 
 class HeaderAnalyzer:
     def __init__(self):
