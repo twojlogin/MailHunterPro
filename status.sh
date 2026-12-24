@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Status MailHunterPro web UI.
+# Status MailHunterPro web UI (szuka po lockfile i porcie).
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

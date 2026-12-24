@@ -29,13 +29,26 @@ Lokalny analizator bezpieczeństwa e-mail (.eml): nagłówki, linki, załącznik
 - `tests/` — testy.
 - `data/` — lokalne dane runtime (DB, raporty, kwarantanna, eksport).
 
+## Instalacja / bootstrap środowiska
+
+```bash
+./install_bootstrap.sh          # utwórz/napraw .venv, zainstaluj zależności
+./install_bootstrap.sh --update # wymuś aktualizację zależności
+./install_bootstrap.sh --clean  # wyczyść cache i przebuduj środowisko
+```
+
+Skrypt tworzy `.venv`, instaluje/aktualizuje zależności i przygotowuje katalogi `data/` oraz `logs/`.
+
 ## Uruchomienie
 
 ```bash
-./run.sh
+./run.sh    # foreground (web dashboard)
+./start.sh  # tło
+./status.sh # status (lockfile + wykrycie portu)
+./stop.sh   # zatrzymanie (lockfile + fallback po porcie)
 ```
 
-`run.sh` tworzy `.venv` (jeśli brak), instaluje zależności i uruchamia web dashboard.
+`run.sh`/`start.sh` uruchomią bootstrap automatycznie, jeśli `.venv` nie istnieje.
 
 Domyślnie: `127.0.0.1`, port startowy `5001` (auto-wybór kolejnego wolnego do `5050`).
 
@@ -44,15 +57,6 @@ Opcje:
 ```bash
 MAILHUNTER_PORT=5055 ./run.sh
 MAILHUNTER_HOST=127.0.0.1 ./run.sh
-./run.sh --force
-```
-
-Alternatywnie:
-
-```bash
-./start.sh      # start w tle
-./status.sh     # status
-./stop.sh       # stop
 ```
 
 ## CLI

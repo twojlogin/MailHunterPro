@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start MailHunterPro web UI (background) with environment bootstrap.
+# Start MailHunterPro web UI w tle (po instalacji/bootstrapie).
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,7 +7,6 @@ cd "$ROOT"
 
 VENV="$ROOT/.venv"
 PY="$VENV/bin/python"
-PIP="$VENV/bin/pip"
 LOG_DIR="$ROOT/logs"
 LOG_FILE="$LOG_DIR/web.log"
 LOCK_FILE="$ROOT/data/mailhunter.lock"
@@ -15,18 +14,8 @@ LOCK_FILE="$ROOT/data/mailhunter.lock"
 mkdir -p "$LOG_DIR" "$ROOT/data"
 
 if [ ! -x "$PY" ]; then
-  echo "[mailhunter] tworzę .venv..."
-  python3 -m venv "$VENV"
-fi
-
-REQ_HASH_FILE="$VENV/.requirements.sha256"
-REQ_HASH="$(sha256sum requirements.txt | awk '{print $1}')"
-OLD_HASH="$(cat "$REQ_HASH_FILE" 2>/dev/null || true)"
-if [ "$REQ_HASH" != "$OLD_HASH" ] || ! "$PY" -c "import flask, bs4, requests" >/dev/null 2>&1; then
-  echo "[mailhunter] instaluję zależności..."
-  "$PIP" install --disable-pip-version-check -q --upgrade pip
-  "$PIP" install --disable-pip-version-check -q -r requirements.txt
-  echo "$REQ_HASH" > "$REQ_HASH_FILE"
+  echo "[mailhunter] brak środowiska .venv. Uruchamiam ./install_bootstrap.sh ..."
+  ./install_bootstrap.sh
 fi
 
 if [ -f "$LOCK_FILE" ]; then
