@@ -64,6 +64,7 @@ MAILHUNTER_HOST=127.0.0.1 ./run.sh
 ```bash
 python cli/awesome_cli.py analyze suspicious.eml
 python cli/awesome_cli.py batch ./emails/ --format both
+python cli/awesome_cli.py scan-mailbox --account gmail_praca --folder INBOX --limit 20
 ```
 
 ## Konfiguracja kont

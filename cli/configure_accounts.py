@@ -139,6 +139,7 @@ def glowny():
     pokaz_stan(config)
     print("\n  Analiza pliku: python cli/awesome_cli.py analyze plik.eml")
     print("  Batch folder:  python cli/awesome_cli.py batch ./emails/")
+    print("  Skan skrzynki: python cli/awesome_cli.py scan-mailbox --account NAZWA --limit 20")
     print("  Web UI:        ./run.sh   (albo ./start.sh)")
     return 0
 

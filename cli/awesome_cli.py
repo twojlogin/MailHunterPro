@@ -18,6 +18,7 @@ from core.ioc_extractor import IOCExtractor
 from core.brand_detector import BrandDetector
 from core.report_generator import ReportGenerator
 from core.batch_analyzer import BatchAnalyzer
+from core.email_client import EmailClient
 
 def main():
     parser = argparse.ArgumentParser(
@@ -45,6 +46,12 @@ Examples:
     batch_parser.add_argument('--output-dir', '-o', help='Output directory for reports')
     batch_parser.add_argument('--format', choices=['json', 'html', 'both'], default='both', help='Report format')
     batch_parser.add_argument('--json-output', help='Save summary to JSON file')
+
+    scan_parser = subparsers.add_parser('scan-mailbox', help='Scan messages from configured IMAP account (read-only)')
+    scan_parser.add_argument('--account', required=True, help='Configured account/provider name (e.g. gmail, gmail_praca)')
+    scan_parser.add_argument('--folder', default='INBOX', help='IMAP folder (default: INBOX)')
+    scan_parser.add_argument('--limit', type=int, default=20, help='Max messages to scan (default: 20)')
+    scan_parser.add_argument('--vt-key', help='VirusTotal API key')
 
     args = parser.parse_args()
 
@@ -142,6 +149,68 @@ Examples:
             print(f"\nSummary saved to: {args.json_output}")
 
         print(f"{'='*60}\n")
+
+    elif args.command == 'scan-mailbox':
+        vt_key = args.vt_key or config.get_api_key('virustotal')
+        url_reputation.vt_key = vt_key or url_reputation.vt_key
+        client = EmailClient(config)
+        account = args.account
+        folder = args.folder
+        limit = max(1, min(int(args.limit or 20), 200))
+
+        print(f"Connecting to account: {account} / folder: {folder}")
+        if not client.connect(account):
+            print("Failed to connect/login. Check account config and app password.")
+            sys.exit(1)
+        try:
+            total = client.select_folder(folder)
+            ids = client.search_messages('ALL')
+            if not ids:
+                print("No messages found.")
+                return
+            selected = ids[-limit:]
+            print(f"Messages in folder: {total}. Scanning last {len(selected)} message(s)...")
+            scanned = 0
+            suspicious = 0
+            for msg_num in selected:
+                msg = client.fetch_message(msg_num)
+                if not msg:
+                    continue
+                parsed = eml_parser.parse_message(msg)
+                if not parsed:
+                    continue
+                analyzed = security_analyzer.analyze_email(parsed)
+                header_result = header_analyzer.analyze(analyzed.get('headers', {}))
+                brand_result = brand_detector.analyze(analyzed)
+                iocs = ioc_extractor.extract_all(analyzed)
+
+                url_results = {}
+                for link in analyzed.get('links', []) or []:
+                    url = link.get('url', '') if isinstance(link, dict) else ''
+                    if not url:
+                        continue
+                    try:
+                        u_score, u_findings = url_reputation.analyze_url(url)
+                    except Exception:
+                        u_score, u_findings = 0, []
+                    url_results[url] = {'score': int(u_score or 0), 'findings': u_findings or []}
+
+                analysis = analyzed.setdefault('analysis', {})
+                combined = int(analysis.get('suspicious_score', 0) or 0)
+                combined += int(header_result[0] or 0) if isinstance(header_result, (tuple, list)) else 0
+                combined += int(brand_result[0] or 0) if isinstance(brand_result, (tuple, list)) else 0
+                for u in url_results.values():
+                    combined += int(u.get('score', 0) or 0)
+                analysis['suspicious_score'] = min(combined, 100)
+
+                db.insert_email(analyzed, account, folder)
+                scanned += 1
+                if analysis['suspicious_score'] >= 50:
+                    suspicious += 1
+                print(f"  [{analysis['suspicious_score']:3d}] {analyzed.get('headers',{}).get('From','')[:35]:35} | {str(analyzed.get('headers',{}).get('Subject',''))[:60]}")
+            print(f"\nDone. Scanned: {scanned}, suspicious(>=50): {suspicious}. Saved to DB.")
+        finally:
+            client.disconnect()
 
 if __name__ == '__main__':
     main()
