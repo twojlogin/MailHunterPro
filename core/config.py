@@ -39,8 +39,45 @@ class MailHunterConfig:
     def _load_or_create_config(self):
         if os.path.exists(self.config_path):
             self.config.read(self.config_path)
+            self._ensure_defaults()
         else:
             self._create_default_config()
+
+    def _ensure_defaults(self):
+        """Uzupełnia brakujące sekcje/klucze bez nadpisywania istniejących."""
+        defaults = {
+            'EMAIL_ACCOUNTS': {},
+            'SECURITY': {
+                'max_attachment_size': '50MB',
+                'scan_timeout': '300',
+                'use_sandbox': 'true',
+                'quarantine_suspicious': 'true',
+            },
+            'API_KEYS': {},
+            'THRESHOLDS': {
+                'suspicious_score': '50',
+                'dangerous_score': '80',
+                'auto_quarantine_score': '90',
+            },
+            'PATHS': {
+                'database': os.path.join(self.project_root, 'data', 'mailhunter.db'),
+                'quarantine': os.path.join(self.project_root, 'data', 'quarantine'),
+                'export': os.path.join(self.project_root, 'data', 'export'),
+                'logs': os.path.join(self.project_root, 'logs'),
+            },
+        }
+        changed = False
+        for section, values in defaults.items():
+            if not self.config.has_section(section):
+                self.config[section] = values
+                changed = True
+                continue
+            for key, value in values.items():
+                if not self.config.has_option(section, key):
+                    self.config.set(section, key, str(value))
+                    changed = True
+        # Nie zapisujemy automatycznie, żeby nie nadpisywać cudzych formatów.
+        return changed
     
     def _create_default_config(self):
         """Tworzy domyślny plik konfiguracyjny z absolutnymi ścieżkami"""
@@ -70,9 +107,15 @@ class MailHunterConfig:
         """Inicjalizuje szyfrowanie dla haseł"""
         if not os.path.exists(self.key_file):
             key = Fernet.generate_key()
-            with open(self.key_file, 'wb') as f:
+            fd = os.open(self.key_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'wb') as f:
                 f.write(key)
-        
+        else:
+            try:
+                os.chmod(self.key_file, 0o600)
+            except OSError:
+                pass
+
         with open(self.key_file, 'rb') as f:
             self.cipher_suite = Fernet(f.read())
     
@@ -147,14 +190,16 @@ class MailHunterConfig:
     def set_email_credentials(self, provider, username, password):
         """Zapisuje zaszyfrowane dane logowania.
 
-        Gdy `provider` zawiera podkreślenie ('gmail_praca'), traktowane jest
-        jako nazwa konkretnego konta. W przeciwnym razie zapis pod providerem
-        domyślnym ('gmail'), jak wcześniej.
+        `provider` może być nazwą providera ('gmail') albo nazwą konta
+        ('gmail_praca'). W obu przypadkach zapisujemy pod tym kluczem.
         """
         if not self.config.has_section('EMAIL_ACCOUNTS'):
             self.config['EMAIL_ACCOUNTS'] = {}
 
-        klucz = provider if '_' in provider else provider
+        klucz = str(provider).strip()
+        if not klucz:
+            raise ValueError('Brak nazwy konta/providera')
+
         self.config['EMAIL_ACCOUNTS'][f'{klucz}_user'] = username
         self.config['EMAIL_ACCOUNTS'][f'{klucz}_pass'] = self.encrypt_password(password)
         self.save_config()

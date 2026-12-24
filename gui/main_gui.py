@@ -1,4 +1,9 @@
 # mailhunter.py
+"""MailHunterPro - GUI Tkinter (LEGACY/opcjonalny).
+
+Interfejs podstawowy: CLI + web dashboard Flask.
+Ten GUI jest utrzymywany minimalnie.
+"""
 import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 import threading

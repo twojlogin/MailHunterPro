@@ -26,6 +26,7 @@ data/export/
 # Config (lokalne ścieżki)
 config.json
 czadmate_config.json
+config.ini
 *.ini
 
 # OS

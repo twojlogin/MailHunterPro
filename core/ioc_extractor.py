@@ -81,7 +81,7 @@ class IOCExtractor:
                     domain = parsed.netloc.split(':')[0].lower()
                     if domain:
                         domains.add(domain)
-            except:
+            except Exception:
                 pass
 
         ip_pattern = re.compile(r'\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b')

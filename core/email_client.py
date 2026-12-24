@@ -123,18 +123,28 @@ class EmailClient:
         """Pobiera listę dostępnych folderów"""
         if not self.connection:
             raise ConnectionError("Brak połączenia z serwerem")
-        
+
         try:
             status, folders = self.connection.list()
-            if status == 'OK':
-                folder_list = []
-                for folder in folders:
-                    # Parsowanie nazwy folderu
-                    folder_name = folder.decode().split('"')[-2]
-                    folder_list.append(folder_name)
-                return folder_list
-            else:
+            if status != 'OK' or not folders:
                 return []
+
+            folder_list = []
+            for folder in folders:
+                raw = folder.decode(errors='ignore') if isinstance(folder, (bytes, bytearray)) else str(folder)
+                # Typowy format IMAP: (\HasNoChildren) "/" "INBOX"
+                if '"' in raw:
+                    parts = raw.split('"')
+                    if len(parts) >= 2:
+                        name = parts[-2].strip()
+                        if name:
+                            folder_list.append(name)
+                            continue
+                # Fallback: ostatni token
+                tail = raw.rsplit(' ', 1)[-1].strip().strip('"')
+                if tail:
+                    folder_list.append(tail)
+            return folder_list
         except Exception as e:
             self.logger.error(f"Błąd pobierania listy folderów: {str(e)}")
             return []
@@ -146,7 +156,7 @@ class EmailClient:
                 self.connection.close()
                 self.connection.logout()
                 self.logger.info("Rozłączono z serwerem")
-            except:
+            except Exception:
                 pass
             finally:
                 self.connection = None

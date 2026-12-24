@@ -141,12 +141,13 @@ class MailHunterDB:
     def insert_email(self, parsed_email, account, folder):
         conn = self._get_conn()
         cursor = conn.cursor()
-        
+
         try:
-            headers = parsed_email['headers']
-            body = parsed_email['body']
-            analysis = parsed_email['analysis']
-            
+            parsed_email = parsed_email or {}
+            headers = parsed_email.get('headers') or {}
+            body = parsed_email.get('body') or {}
+            analysis = parsed_email.get('analysis') or {}
+
             cursor.execute('''
                 INSERT INTO emails (
                     message_id, account, folder, sender, recipient, subject,
@@ -163,38 +164,42 @@ class MailHunterDB:
                 headers.get('Date', ''),
                 body.get('text', ''),
                 body.get('html', ''),
-                json.dumps(headers),
-                analysis['timestamp'],
-                analysis['suspicious_score'],
-                json.dumps(analysis['flags']),
+                json.dumps(headers, ensure_ascii=False, default=str),
+                analysis.get('timestamp', datetime.now().isoformat()),
+                int(analysis.get('suspicious_score', 0) or 0),
+                json.dumps(analysis.get('flags', []), ensure_ascii=False, default=str),
                 'scanned'
             ))
             
             email_id = cursor.lastrowid
             
-            for attachment in parsed_email.get('attachments', []):
+            for attachment in parsed_email.get('attachments', []) or []:
+                if not isinstance(attachment, dict):
+                    continue
                 cursor.execute('''
                     INSERT INTO attachments (
                         email_id, filename, content_type, size, suspicious
                     ) VALUES (?, ?, ?, ?, ?)
                 ''', (
                     email_id,
-                    attachment['filename'],
-                    attachment['content_type'],
-                    attachment['size'],
-                    attachment['suspicious']
+                    str(attachment.get('filename', '') or ''),
+                    str(attachment.get('content_type', '') or ''),
+                    int(attachment.get('size', 0) or 0),
+                    bool(attachment.get('suspicious', False)),
                 ))
-            
-            for link in parsed_email.get('links', []):
+
+            for link in parsed_email.get('links', []) or []:
+                if not isinstance(link, dict):
+                    continue
                 cursor.execute('''
                     INSERT INTO links (
                         email_id, url, display_text, suspicious, scan_date
                     ) VALUES (?, ?, ?, ?, ?)
                 ''', (
                     email_id,
-                    link['url'],
-                    link.get('text', ''),
-                    link.get('suspicious', False),
+                    str(link.get('url', '') or ''),
+                    str(link.get('text', link.get('display_text', '')) or ''),
+                    bool(link.get('suspicious', False)),
                     datetime.now().isoformat()
                 ))
             

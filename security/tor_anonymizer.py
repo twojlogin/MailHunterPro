@@ -41,7 +41,7 @@ class TorAnonymizer:
             import requests
             response = requests.get('https://api.ipify.org?format=json', timeout=10)
             return response.json()['ip']
-        except:
+        except Exception:
             return None
             
     def is_available(self):
@@ -52,5 +52,5 @@ class TorAnonymizer:
             s.connect(("127.0.0.1", self.socks_port))
             s.close()
             return True
-        except:
+        except Exception:
             return False

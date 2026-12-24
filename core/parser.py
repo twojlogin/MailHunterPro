@@ -2,6 +2,8 @@ import re
 import logging
 from datetime import datetime
 from email.header import decode_header
+from urllib.parse import urlparse
+
 from bs4 import BeautifulSoup
 from typing import Optional, Dict, Any, List
 
@@ -264,7 +266,7 @@ class EmailParser:
             seen = set(l.get('url') for l in links if isinstance(l, dict) and l.get('url'))
             for match in url_pattern.finditer(text_content):
                 try:
-                    url = match.group()
+                    url = match.group().rstrip('.,;:!?)>\"\'')
                 except Exception:
                     continue
                 if not url or len(url) > 2000:
@@ -335,27 +337,29 @@ class EmailParser:
     def _is_suspicious_link(self, url, text) -> bool:
         """Sprawdza czy link jest podejrzany"""
         try:
-            url = str(url or '')
-            text = str(text or '')
-            # Ukryte linki - tekst nie pasuje do URL
-            if text and text != url:
-                # Jeśli tekst sugeruje inny URL niż rzeczywisty
-                if 'http' in text.lower() and text.lower() not in url.lower():
+            url = str(url or '').strip()
+            text = str(text or '').strip()
+            parsed = urlparse(url)
+            host = (parsed.hostname or '').lower()
+
+            # Ukryte linki - tekst wygląda jak URL, ale prowadzi gdzie indziej.
+            if text and text != url and 'http' in text.lower():
+                text_host = (urlparse(text).hostname or '').lower()
+                if text_host and host and text_host != host:
                     return True
 
             # Skrócone linki
-            shorteners = ['bit.ly', 'tinyurl.com', 'goo.gl', 't.co', 'ow.ly']
-            if any(short in url.lower() for short in shorteners):
+            shorteners = ['bit.ly', 'tinyurl.com', 'goo.gl', 't.co', 'ow.ly', 'is.gd', 'rb.gy', 'cutt.ly']
+            if any(host == s or host.endswith('.' + s) for s in shorteners):
                 return True
 
             # IP jako domena
-            ip_pattern = re.compile(r'http[s]?://(?:[0-9]{1,3}\.){3}[0-9]{1,3}')
-            if ip_pattern.match(url):
+            if re.fullmatch(r'(?:\d{1,3}\.){3}\d{1,3}', host or ''):
                 return True
 
             # Podejrzane TLD
             suspicious_tlds = ['.tk', '.ml', '.ga', '.cf', '.gq', '.xyz']
-            if any(url.endswith(tld) for tld in suspicious_tlds):
+            if any(host.endswith(tld) for tld in suspicious_tlds):
                 return True
 
             return False

@@ -234,7 +234,7 @@ class PromptDetector:
                         'weight': 30,
                         'detail': f'Zakodowana wiadomość (base64) zawiera podejrzane słowa kluczowe'
                     })
-            except:
+            except Exception:
                 pass
 
         for match in self._qp_re.finditer(content):
@@ -247,7 +247,7 @@ class PromptDetector:
                         'weight': 25,
                         'detail': 'Zakodowana wiadomość (Quoted-Printable) zawiera podejrzane instrukcje'
                     })
-            except:
+            except Exception:
                 pass
 
         return score, findings

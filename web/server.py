@@ -121,7 +121,8 @@ def analyze_email_full():
         return jsonify({'error': 'No file provided'}), 400
 
     file = request.files['file']
-    if not file.filename.endswith('.eml'):
+    filename = (file.filename or '').lower()
+    if not filename.endswith('.eml'):
         return jsonify({'error': 'Only .eml files supported'}), 400
 
     import email as email_lib
@@ -137,7 +138,7 @@ def analyze_email_full():
     brand_result = brand_detector.analyze(analyzed)
 
     url_results = {}
-    for link in analyzed.get('links', []):
+    for link in analyzed.get('links', []) or []:
         url = link.get('url', '') if isinstance(link, dict) else ''
         if not url:
             continue
@@ -153,21 +154,22 @@ def analyze_email_full():
         except Exception:
             url_score, url_findings = 0, []
 
-        url_results[url] = {'score': url_score, 'findings': url_findings}
+        url_results[url] = {'score': int(url_score or 0), 'findings': url_findings or []}
 
-    combined_score = analyzed['analysis']['suspicious_score']
+    analysis = analyzed.setdefault('analysis', {})
+    combined_score = int(analysis.get('suspicious_score', 0) or 0)
     try:
-        combined_score += header_result[0] if isinstance(header_result, (list, tuple)) else header_result.get('score', 0)
+        combined_score += int(header_result[0] or 0) if isinstance(header_result, (list, tuple)) else int(header_result.get('score', 0) or 0)
     except Exception:
         pass
     try:
-        combined_score += brand_result[0] if isinstance(brand_result, (list, tuple)) else brand_result.get('score', 0)
+        combined_score += int(brand_result[0] or 0) if isinstance(brand_result, (list, tuple)) else int(brand_result.get('score', 0) or 0)
     except Exception:
         pass
 
     for url_data in url_results.values():
-        combined_score += url_data.get('score', 0)
-    analyzed['analysis']['suspicious_score'] = min(combined_score, 100)
+        combined_score += int(url_data.get('score', 0) or 0)
+    analysis['suspicious_score'] = min(combined_score, 100)
 
     report_json = report_generator.generate_json(analyzed, iocs, header_result, url_results, brand_result)
     report_html = report_generator.generate_html(analyzed, iocs, header_result, url_results, brand_result)

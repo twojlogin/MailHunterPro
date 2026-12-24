@@ -41,7 +41,7 @@ class BatchAnalyzer:
 
             analysis = analyzed.setdefault('analysis', {})
 
-            header_result = self.header_analyzer.analyze(analysis.get('headers', {})) if self.header_analyzer else (0, [])
+            header_result = self.header_analyzer.analyze(analyzed.get('headers', {})) if self.header_analyzer else (0, [])
             iocs = self.ioc_extractor.extract_all(analyzed) if self.ioc_extractor else {}
             brand_result = self.brand_detector.analyze(analyzed) if self.brand_detector else (0, [])
 
