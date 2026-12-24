@@ -137,8 +137,9 @@ def glowny():
     else:
         print(" Nic nie dodano.")
     pokaz_stan(config)
-    print("\n  Uruchom skan:  python mailhunter_cli.py scan --account NAZWA")
-    print("  Web UI:        python web/server.py")
+    print("\n  Analiza pliku: python cli/awesome_cli.py analyze plik.eml")
+    print("  Batch folder:  python cli/awesome_cli.py batch ./emails/")
+    print("  Web UI:        ./run.sh   (albo ./start.sh)")
     return 0
 
 

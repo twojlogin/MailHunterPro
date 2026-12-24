@@ -378,7 +378,8 @@ if __name__ == '__main__':
         else:
             print(f"Uruchamiam MailHunterPro na porcie {_preferred}.")
 
-        print(f"🦅 MailHunterPro Dashboard: http://localhost:{_port}")
+        host_label = 'localhost' if args.host in ('127.0.0.1', '0.0.0.0', 'localhost') else args.host
+        print(f"🦅 MailHunterPro Dashboard: http://{host_label}:{_port}")
         app.run(host=args.host, port=_port, debug=False)
     finally:
         if lock_path is not None:
