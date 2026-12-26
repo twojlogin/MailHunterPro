@@ -59,6 +59,14 @@ MAILHUNTER_PORT=5055 ./run.sh
 MAILHUNTER_HOST=127.0.0.1 ./run.sh
 ```
 
+### Opcjonalnie: Cloudflare Tunnel
+
+```bash
+./run_tunnel.sh
+```
+
+Wymaga zainstalowanego `cloudflared`. Aplikacja zostaje lokalnie na `127.0.0.1`, a Cloudflare tworzy tunel. **Uwaga:** tunel może wystawić aplikację publicznie — używaj świadomie.
+
 ## CLI
 
 ```bash
