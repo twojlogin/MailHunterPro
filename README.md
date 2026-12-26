@@ -50,13 +50,19 @@ Skrypt tworzy `.venv`, instaluje/aktualizuje zależności i przygotowuje katalog
 
 `run.sh`/`start.sh` uruchomią bootstrap automatycznie, jeśli `.venv` nie istnieje.
 
-Domyślnie: `127.0.0.1`, port startowy `5001` (auto-wybór kolejnego wolnego do `5050`).
+Domyślnie: **tylko lokalnie** `127.0.0.1`, port startowy `5001` (auto-wybór kolejnego wolnego do `5050`).
 
 Opcje:
 
 ```bash
 MAILHUNTER_PORT=5055 ./run.sh
-MAILHUNTER_HOST=127.0.0.1 ./run.sh
+```
+
+**Bezpieczeństwo bindu:** serwer odmawia bindowania na interfejs nielokalny (`0.0.0.0`/publiczny) bez jawnego `--allow-public`. Nie wystawiaj aplikacji na zewnątrz przypadkiem.
+
+```bash
+# NIEZALECANE (świadome wystawienie):
+# python web/server.py --host 0.0.0.0 --port 5001 --allow-public
 ```
 
 ### Opcjonalnie: Cloudflare Tunnel
@@ -65,7 +71,7 @@ MAILHUNTER_HOST=127.0.0.1 ./run.sh
 ./run_tunnel.sh
 ```
 
-Wymaga zainstalowanego `cloudflared`. Aplikacja zostaje lokalnie na `127.0.0.1`, a Cloudflare tworzy tunel. **Uwaga:** tunel może wystawić aplikację publicznie — używaj świadomie.
+Wymaga zainstalowanego `cloudflared`. Aplikacja zostaje lokalnie na `127.0.0.1` (wymuszone), a Cloudflare tworzy tunel. **Uwaga:** sam tunel Cloudflare jest publicznym adresem — używaj tylko świadomie i tylko gdy rozumiesz ryzyko.
 
 ## CLI
 

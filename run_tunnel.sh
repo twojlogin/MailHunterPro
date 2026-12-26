@@ -8,7 +8,7 @@ cd "$ROOT"
 
 VENV="$ROOT/.venv"
 PY="$VENV/bin/python"
-HOST="${MAILHUNTER_HOST:-127.0.0.1}"
+HOST="127.0.0.1"  # celowo wymuszone: brak przypadkowego wystawienia na zewnątrz
 PORT="${MAILHUNTER_PORT:-5001}"
 
 if [ ! -x "$PY" ]; then

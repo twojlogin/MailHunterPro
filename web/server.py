@@ -503,6 +503,7 @@ def _parse_args():
     parser.add_argument('--port', type=int, default=int(os.environ.get('MAILHUNTER_PORT', '5001')))
     parser.add_argument('--host', default=os.environ.get('MAILHUNTER_HOST', '127.0.0.1'))
     parser.add_argument('--force', action='store_true', help='Force start even if another MailHunterPro instance is running')
+    parser.add_argument('--allow-public', action='store_true', help='Allow binding to non-localhost interfaces (NOT recommended)')
     return parser.parse_args()
 
 
@@ -511,6 +512,13 @@ if __name__ == '__main__':
     lock_path = None
     try:
         lock_path = _acquire_runtime_lock(force=args.force)
+
+        local_hosts = {'127.0.0.1', 'localhost', '::1'}
+        if args.host not in local_hosts and not args.allow_public:
+            print(f"[mailhunter] odmowa: host '{args.host}' nie jest lokalny.")
+            print("[mailhunter] Domyślnie dozwolone jest tylko 127.0.0.1/localhost.")
+            print("[mailhunter] Jeśli naprawdę chcesz wystawić publicznie, użyj --allow-public (NIEZALECANE).")
+            sys.exit(2)
 
         _preferred = args.port
         if _is_mailhunter_running(_preferred):
@@ -523,7 +531,9 @@ if __name__ == '__main__':
         else:
             print(f"Uruchamiam MailHunterPro na porcie {_preferred}.")
 
-        host_label = 'localhost' if args.host in ('127.0.0.1', '0.0.0.0', 'localhost') else args.host
+        host_label = 'localhost' if args.host in local_hosts else args.host
+        if args.host not in local_hosts:
+            print("[mailhunter] UWAGA: bind na interfejsie nielokalnym (--allow-public).")
         print(f"🦅 MailHunterPro Dashboard: http://{host_label}:{_port}")
         app.run(host=args.host, port=_port, debug=False)
     finally:
