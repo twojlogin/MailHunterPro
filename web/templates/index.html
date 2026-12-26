@@ -351,25 +351,64 @@
 
         <!-- MAILBOX TAB -->
         <div id="tab-mailbox" class="panel hidden">
-            <h2>Mailbox Scan (IMAP)</h2>
-            <p style="color:#888; font-size:13px; margin-bottom:15px;">Skanuj skonfigurowane konto IMAP (read-only). Konfiguracja kont: <code>python cli/configure_accounts.py</code>.</p>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
-                <div>
-                    <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Konto</label>
-                    <select id="mailbox-account" style="min-width:220px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;"></select>
+            <h2>Mailbox / Konta IMAP</h2>
+            <p style="color:#888; font-size:13px; margin-bottom:15px;">Ustawienia kont jak w prostym kliencie poczty: provider, login, hasło aplikacji. Hasła są zapisywane lokalnie w zaszyfrowanej konfiguracji.</p>
+
+            <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:16px; align-items:start;">
+                <div style="background:#0f0f0f; border:1px solid #222; border-radius:8px; padding:14px;">
+                    <h3 style="margin-bottom:10px; color:#e94560; font-size:15px;">Skanuj skrzynkę (read-only)</h3>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Konto</label>
+                            <select id="mailbox-account" style="min-width:220px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;"></select>
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Folder</label>
+                            <input id="mailbox-folder" value="INBOX" style="width:140px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Limit</label>
+                            <input id="mailbox-limit" type="number" min="1" max="100" value="20" style="width:90px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                        </div>
+                        <button class="btn" onclick="loadMailboxAccounts()" style="background:#333;">Odśwież</button>
+                        <button class="btn btn-primary" id="mailbox-scan-btn" onclick="scanMailbox()">Skanuj</button>
+                    </div>
+                    <div id="mailbox-status" style="margin-top:12px; color:#888; font-size:13px;"></div>
                 </div>
-                <div>
-                    <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Folder</label>
-                    <input id="mailbox-folder" value="INBOX" style="width:160px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+
+                <div style="background:#0f0f0f; border:1px solid #222; border-radius:8px; padding:14px;">
+                    <h3 style="margin-bottom:10px; color:#e94560; font-size:15px;">Dodaj / edytuj konto</h3>
+                    <div style="display:grid; gap:8px;">
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Provider</label>
+                            <select id="acc-provider" style="width:100%; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;"></select>
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Nazwa konta (opcjonalnie, np. praca)</label>
+                            <input id="acc-name" placeholder="np. praca" style="width:100%; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Login / e-mail</label>
+                            <input id="acc-login" placeholder="user@example.com" style="width:100%; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Hasło aplikacji</label>
+                            <input id="acc-password" type="password" placeholder="pozostaw puste przy edycji" style="width:100%; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button class="btn btn-primary" onclick="saveAccount()">Zapisz konto</button>
+                            <button class="btn" style="background:#333;" onclick="clearAccountForm()">Wyczyść</button>
+                        </div>
+                        <div id="acc-status" style="color:#888; font-size:12px;"></div>
+                    </div>
                 </div>
-                <div>
-                    <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Limit</label>
-                    <input id="mailbox-limit" type="number" min="1" max="100" value="20" style="width:100px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
-                </div>
-                <button class="btn" onclick="loadMailboxAccounts()" style="background:#333;">Odśwież konta</button>
-                <button class="btn btn-primary" id="mailbox-scan-btn" onclick="scanMailbox()">Skanuj skrzynkę</button>
             </div>
-            <div id="mailbox-status" style="margin-top:12px; color:#888; font-size:13px;"></div>
+
+            <div style="margin-top:16px;">
+                <h3 style="margin-bottom:10px; color:#e94560; font-size:15px;">Zapisane konta</h3>
+                <div id="accounts-list"></div>
+            </div>
+
             <div id="mailbox-results" style="margin-top:15px;"></div>
         </div>
 
@@ -671,10 +710,23 @@
         async function loadMailboxAccounts() {
             const sel = document.getElementById('mailbox-account');
             const status = document.getElementById('mailbox-status');
+            const list = document.getElementById('accounts-list');
             try {
-                const res = await fetch('/api/accounts');
-                const data = await res.json();
-                const accounts = data.accounts || [];
+                const [aRes, pRes] = await Promise.all([fetch('/api/accounts'), fetch('/api/providers')]);
+                const aData = await aRes.json();
+                const pData = await pRes.json();
+                const accounts = aData.accounts || [];
+                const providers = pData.providers || [];
+
+                const pSel = document.getElementById('acc-provider');
+                if (pSel && pSel.options.length === 0) {
+                    providers.forEach(p => {
+                        const opt = document.createElement('option');
+                        opt.value = p; opt.textContent = p;
+                        pSel.appendChild(opt);
+                    });
+                }
+
                 const current = sel.value;
                 sel.innerHTML = '';
                 if (!accounts.length) {
@@ -682,19 +734,92 @@
                     opt.value = '';
                     opt.textContent = 'Brak skonfigurowanych kont';
                     sel.appendChild(opt);
-                    status.innerHTML = 'Brak kont. Uruchom <code>python cli/configure_accounts.py</code>.';
-                    return;
+                    status.innerHTML = 'Brak kont. Dodaj konto po prawej.';
+                } else {
+                    for (const a of accounts) {
+                        const opt = document.createElement('option');
+                        opt.value = a.name;
+                        opt.textContent = `${a.name} (${a.login || a.provider || 'konto'})`;
+                        sel.appendChild(opt);
+                    }
+                    if (current) sel.value = current;
+                    status.textContent = `Wykryto ${accounts.length} konto/kont.`;
                 }
-                for (const a of accounts) {
-                    const opt = document.createElement('option');
-                    opt.value = a.name;
-                    opt.textContent = `${a.name} (${a.login || a.provider || 'konto'})`;
-                    sel.appendChild(opt);
+
+                if (list) {
+                    list.innerHTML = accounts.length ? accounts.map(a => `
+                        <div class="email-row" style="cursor:default;">
+                            <div style="min-width:160px;"><strong>${escapeHtml(a.name)}</strong><div style="font-size:11px;color:#888;">${escapeHtml(a.provider || '')}</div></div>
+                            <div style="flex:1;">${escapeHtml(a.login || '')}</div>
+                            <div style="font-size:11px;color:${a.has_password ? '#2ed573' : '#e94560'};">${a.has_password ? 'hasło zapisane' : 'brak hasła'}</div>
+                            <button class="btn" style="background:#333;padding:6px 10px;font-size:12px;" onclick="editAccount('${escapeHtml(a.name)}','${escapeHtml(a.provider||'')}','${escapeHtml(a.login||'')}')">Edytuj</button>
+                            <button class="btn" style="background:#5a1a1a;padding:6px 10px;font-size:12px;" onclick="deleteAccount('${escapeHtml(a.name)}')">Usuń</button>
+                        </div>
+                    `).join('') : '<p style="color:#666;">Brak zapisanych kont.</p>';
                 }
-                if (current) sel.value = current;
-                status.textContent = `Wykryto ${accounts.length} konto/kont.`;
             } catch (e) {
                 status.textContent = 'Błąd pobierania kont: ' + e.message;
+            }
+        }
+
+        function editAccount(name, provider, login) {
+            const p = document.getElementById('acc-provider');
+            const n = document.getElementById('acc-name');
+            const l = document.getElementById('acc-login');
+            const pass = document.getElementById('acc-password');
+            if (provider) p.value = provider;
+            // account name is provider_suffix; show suffix if present
+            const prefix = provider + '_';
+            n.value = name.startsWith(prefix) ? name.slice(prefix.length) : (name === provider ? '' : name);
+            l.value = login || '';
+            pass.value = '';
+            document.getElementById('acc-status').textContent = 'Edycja konta: ' + name + ' (zostaw hasło puste aby nie zmieniać).';
+        }
+
+        function clearAccountForm() {
+            document.getElementById('acc-name').value = '';
+            document.getElementById('acc-login').value = '';
+            document.getElementById('acc-password').value = '';
+            document.getElementById('acc-status').textContent = '';
+        }
+
+        async function saveAccount() {
+            const provider = document.getElementById('acc-provider').value;
+            const name = document.getElementById('acc-name').value.trim();
+            const login = document.getElementById('acc-login').value.trim();
+            const password = document.getElementById('acc-password').value;
+            const status = document.getElementById('acc-status');
+            status.textContent = 'Zapisywanie...';
+            try {
+                const res = await fetch('/api/accounts', {
+                    method: 'POST',
+                    headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ provider, name, login, password })
+                });
+                const data = await res.json();
+                if (data.error) { status.textContent = 'Błąd: ' + data.error; return; }
+                status.textContent = 'Zapisano konto: ' + (data.account || '');
+                document.getElementById('acc-password').value = '';
+                await loadMailboxAccounts();
+            } catch (e) {
+                status.textContent = 'Błąd: ' + e.message;
+            }
+        }
+
+        async function deleteAccount(name) {
+            if (!confirm('Usunąć konto ' + name + '?')) return;
+            const status = document.getElementById('acc-status');
+            try {
+                const res = await fetch('/api/accounts/' + encodeURIComponent(name), {
+                    method: 'DELETE',
+                    headers: csrfHeaders()
+                });
+                const data = await res.json();
+                if (data.error) { status.textContent = 'Błąd: ' + data.error; return; }
+                status.textContent = 'Usunięto konto: ' + name;
+                await loadMailboxAccounts();
+            } catch (e) {
+                status.textContent = 'Błąd: ' + e.message;
             }
         }
 

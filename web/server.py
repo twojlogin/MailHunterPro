@@ -102,17 +102,68 @@ def get_emails():
     ])
 
 
+@app.route('/api/providers')
+def list_providers():
+    return jsonify({'providers': config.providers})
+
+
 @app.route('/api/accounts')
 def list_accounts():
     accounts = []
     for name in config.list_accounts():
-        login, _ = (config.get_account_credentials(name) or (None, None))
+        login = ''
+        has_password = False
+        if config.config.has_section('EMAIL_ACCOUNTS'):
+            login = config.config.get('EMAIL_ACCOUNTS', f'{name}_user', fallback='')
+            has_password = bool(config.config.get('EMAIL_ACCOUNTS', f'{name}_pass', fallback=''))
         accounts.append({
             'name': name,
             'provider': config.account_provider(name),
             'login': login or '',
+            'has_password': has_password,
         })
     return jsonify({'accounts': accounts})
+
+
+@app.route('/api/accounts', methods=['POST'])
+def upsert_account():
+    data = request.get_json(silent=True) or {}
+    provider = str(data.get('provider', '') or '').strip().lower()
+    account_name = str(data.get('name', '') or '').strip()
+    login = str(data.get('login', '') or '').strip()
+    password = str(data.get('password', '') or '')
+
+    if provider not in config.providers:
+        return jsonify({'error': f'Nieobsługiwany provider. Dostępne: {", ".join(config.providers)}'}), 400
+    if not login:
+        return jsonify({'error': 'Brak loginu'}), 400
+
+    key = provider
+    if account_name:
+        safe = ''.join(ch for ch in account_name if ch.isalnum() or ch in ('-', '_')).strip('_-')
+        if safe:
+            key = f'{provider}_{safe}'
+
+    # Jeśli hasło puste, pozwól zachować istniejące (edycja loginu).
+    if not password:
+        existing_login, existing_pass = config.get_account_credentials(key)
+        if not existing_pass:
+            return jsonify({'error': 'Brak hasła (dla nowego konta podaj hasło aplikacji)'}), 400
+        password = existing_pass
+
+    config.set_email_credentials(key, login, password)
+    return jsonify({'status': 'ok', 'account': key})
+
+
+@app.route('/api/accounts/<account_name>', methods=['DELETE'])
+def delete_account(account_name):
+    name = str(account_name or '').strip()
+    if not name:
+        return jsonify({'error': 'Missing account name'}), 400
+    removed = config.remove_email_credentials(name)
+    if not removed:
+        return jsonify({'error': 'Konto nie istnieje'}), 404
+    return jsonify({'status': 'ok', 'account': name})
 
 
 @app.route('/api/mailbox/scan', methods=['POST'])

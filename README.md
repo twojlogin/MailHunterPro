@@ -73,6 +73,8 @@ python cli/awesome_cli.py scan-mailbox --account gmail_praca --folder INBOX --li
 python cli/configure_accounts.py
 ```
 
+Można też dodać/edytować/usunąć konta w web UI (zakładka **Mailbox / Konta IMAP**).
+
 - Hasła są szyfrowane (Fernet) kluczem lokalnym `mailhunter.key`.
 - `config.ini` i `mailhunter.key` są lokalne i ignorowane przez Git.
 
