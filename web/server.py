@@ -18,6 +18,7 @@ from core.batch_analyzer import BatchAnalyzer
 from core.brand_detector import BrandDetector
 from core.config import MailHunterConfig
 from core.database import MailHunterDB
+from core.email_client import EmailClient
 from core.header_analyzer import HeaderAnalyzer
 from core.ioc_extractor import IOCExtractor
 from core.parser import EmailParser
@@ -99,6 +100,99 @@ def get_emails():
         }
         for e in emails
     ])
+
+
+@app.route('/api/accounts')
+def list_accounts():
+    accounts = []
+    for name in config.list_accounts():
+        login, _ = (config.get_account_credentials(name) or (None, None))
+        accounts.append({
+            'name': name,
+            'provider': config.account_provider(name),
+            'login': login or '',
+        })
+    return jsonify({'accounts': accounts})
+
+
+@app.route('/api/mailbox/scan', methods=['POST'])
+def scan_mailbox():
+    data = request.get_json(silent=True) or {}
+    account = str(data.get('account', '') or '').strip()
+    folder = str(data.get('folder', 'INBOX') or 'INBOX').strip() or 'INBOX'
+    try:
+        limit = int(data.get('limit', 20) or 20)
+    except Exception:
+        limit = 20
+    limit = max(1, min(limit, 100))
+
+    if not account:
+        return jsonify({'error': 'Missing account'}), 400
+
+    client = EmailClient(config)
+    if not client.connect(account):
+        return jsonify({'error': 'Nie udało się połączyć/zalogować do konta. Sprawdź konfigurację i hasło aplikacji.'}), 400
+
+    try:
+        total = client.select_folder(folder)
+        ids = client.search_messages('ALL')
+        selected = ids[-limit:] if ids else []
+        results = []
+        suspicious = 0
+
+        for msg_num in selected:
+            msg = client.fetch_message(msg_num)
+            if not msg:
+                continue
+            parsed = parser.parse_message(msg)
+            if not parsed:
+                continue
+
+            analyzed = analyzer.analyze_email(parsed)
+            header_result = header_analyzer.analyze(analyzed.get('headers', {}))
+            brand_result = brand_detector.analyze(analyzed)
+            iocs = ioc_extractor.extract_all(analyzed)
+
+            url_results = {}
+            for link in analyzed.get('links', []) or []:
+                url = link.get('url', '') if isinstance(link, dict) else ''
+                if not url:
+                    continue
+                try:
+                    u_score, u_findings = url_reputation.analyze_url(url)
+                except Exception:
+                    u_score, u_findings = 0, []
+                url_results[url] = {'score': int(u_score or 0), 'findings': u_findings or []}
+
+            analysis = analyzed.setdefault('analysis', {})
+            combined = int(analysis.get('suspicious_score', 0) or 0)
+            combined += int(header_result[0] or 0) if isinstance(header_result, (tuple, list)) else 0
+            combined += int(brand_result[0] or 0) if isinstance(brand_result, (tuple, list)) else 0
+            for u in url_results.values():
+                combined += int(u.get('score', 0) or 0)
+            analysis['suspicious_score'] = min(combined, 100)
+
+            db.insert_email(analyzed, account, folder)
+            if analysis['suspicious_score'] >= 50:
+                suspicious += 1
+            results.append({
+                'score': analysis['suspicious_score'],
+                'from': analyzed.get('headers', {}).get('From', ''),
+                'subject': analyzed.get('headers', {}).get('Subject', ''),
+                'date': analyzed.get('headers', {}).get('Date', ''),
+                'flags': analysis.get('flags', []),
+            })
+
+        return jsonify({
+            'account': account,
+            'folder': folder,
+            'total_in_folder': total,
+            'scanned': len(results),
+            'suspicious': suspicious,
+            'results': list(reversed(results)),
+        })
+    finally:
+        client.disconnect()
 
 
 @app.route('/api/scan', methods=['POST'])

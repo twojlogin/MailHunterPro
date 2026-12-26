@@ -10,7 +10,7 @@ Lokalny analizator bezpieczeństwa e-mail (.eml): nagłówki, linki, załącznik
 - Wykrywa podszywanie pod markę (`core/brand_detector.py`), ukrytą treść (`core/hidden_content_detector.py`), trackery (`core/tracker_detector.py`), prompt-injection (`core/prompt_detector.py`).
 - Wyciąga IOC (`core/ioc_extractor.py`) i sprawdza reputację URL (`core/url_reputation.py`).
 - Generuje raporty JSON/HTML (`core/report_generator.py`).
-- **Primary:** CLI + web dashboard (Flask).
+- **Primary:** CLI + web dashboard (Flask, w tym skan skrzynki IMAP).
 - **Legacy/opcjonalnie:** GUI Tkinter (`gui/main_gui.py`) — utrzymywana minimalnie, bez rozbudowy.
 
 ## Struktura projektu

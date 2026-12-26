@@ -285,6 +285,7 @@
             <div class="tab active" onclick="showTab('upload')">Upload .eml</div>
             <div class="tab" onclick="showTab('paste')">Paste Email</div>
             <div class="tab" onclick="showTab('batch')">Batch Analysis</div>
+            <div class="tab" onclick="showTab('mailbox')">Mailbox (IMAP)</div>
             <div class="tab" onclick="showTab('history')">History</div>
             <div class="tab" onclick="showTab('lists')">Lists</div>
         </div>
@@ -346,6 +347,30 @@
                 <h3 style="margin:15px 0 10px;">Individual Results</h3>
                 <div id="batch-list"></div>
             </div>
+        </div>
+
+        <!-- MAILBOX TAB -->
+        <div id="tab-mailbox" class="panel hidden">
+            <h2>Mailbox Scan (IMAP)</h2>
+            <p style="color:#888; font-size:13px; margin-bottom:15px;">Skanuj skonfigurowane konto IMAP (read-only). Konfiguracja kont: <code>python cli/configure_accounts.py</code>.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+                <div>
+                    <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Konto</label>
+                    <select id="mailbox-account" style="min-width:220px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;"></select>
+                </div>
+                <div>
+                    <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Folder</label>
+                    <input id="mailbox-folder" value="INBOX" style="width:160px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                </div>
+                <div>
+                    <label style="display:block; font-size:12px; color:#888; margin-bottom:4px;">Limit</label>
+                    <input id="mailbox-limit" type="number" min="1" max="100" value="20" style="width:100px; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:#e0e0e0;">
+                </div>
+                <button class="btn" onclick="loadMailboxAccounts()" style="background:#333;">Odśwież konta</button>
+                <button class="btn btn-primary" id="mailbox-scan-btn" onclick="scanMailbox()">Skanuj skrzynkę</button>
+            </div>
+            <div id="mailbox-status" style="margin-top:12px; color:#888; font-size:13px;"></div>
+            <div id="mailbox-results" style="margin-top:15px;"></div>
         </div>
 
         <!-- HISTORY TAB -->
@@ -434,6 +459,8 @@
             document.getElementById('tab-' + name).classList.remove('hidden');
             event.target.classList.add('active');
             document.getElementById('results-panel').classList.add('hidden');
+            if (name === 'mailbox') loadMailboxAccounts();
+            if (name === 'history') loadHistory();
         }
 
         function showResults() {
@@ -639,6 +666,84 @@
         function viewReport(path) {
             const filename = path.split('/').pop();
             window.open('/api/report/' + filename, '_blank');
+        }
+
+        async function loadMailboxAccounts() {
+            const sel = document.getElementById('mailbox-account');
+            const status = document.getElementById('mailbox-status');
+            try {
+                const res = await fetch('/api/accounts');
+                const data = await res.json();
+                const accounts = data.accounts || [];
+                const current = sel.value;
+                sel.innerHTML = '';
+                if (!accounts.length) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'Brak skonfigurowanych kont';
+                    sel.appendChild(opt);
+                    status.innerHTML = 'Brak kont. Uruchom <code>python cli/configure_accounts.py</code>.';
+                    return;
+                }
+                for (const a of accounts) {
+                    const opt = document.createElement('option');
+                    opt.value = a.name;
+                    opt.textContent = `${a.name} (${a.login || a.provider || 'konto'})`;
+                    sel.appendChild(opt);
+                }
+                if (current) sel.value = current;
+                status.textContent = `Wykryto ${accounts.length} konto/kont.`;
+            } catch (e) {
+                status.textContent = 'Błąd pobierania kont: ' + e.message;
+            }
+        }
+
+        async function scanMailbox() {
+            const account = document.getElementById('mailbox-account').value;
+            const folder = document.getElementById('mailbox-folder').value || 'INBOX';
+            const limit = parseInt(document.getElementById('mailbox-limit').value || '20', 10);
+            const status = document.getElementById('mailbox-status');
+            const box = document.getElementById('mailbox-results');
+            const btn = document.getElementById('mailbox-scan-btn');
+            if (!account) { status.textContent = 'Wybierz konto.'; return; }
+            btn.disabled = true;
+            status.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px;display:inline-block;vertical-align:middle"></span> Skanuję skrzynkę...';
+            box.innerHTML = '';
+            try {
+                const res = await fetch('/api/mailbox/scan', {
+                    method: 'POST',
+                    headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ account, folder, limit })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    status.textContent = 'Błąd: ' + data.error;
+                    return;
+                }
+                status.textContent = `Konto ${data.account}/${data.folder}: przeskanowano ${data.scanned} z ${data.total_in_folder} (ostatnie ${limit}), podejrzane: ${data.suspicious}.`;
+                if (!data.results || !data.results.length) {
+                    box.innerHTML = '<p style="color:#666;">Brak wiadomości do wyświetlenia.</p>';
+                    return;
+                }
+                box.innerHTML = data.results.map(r => `
+                    <div class="email-row">
+                        <div style="min-width:70px;">
+                            <span style="font-weight:bold;color:${r.score >= 80 ? '#e94560' : r.score >= 50 ? '#ffa502' : '#2ed573'}">${r.score}/100</span>
+                        </div>
+                        <div style="flex:1; min-width:0;">
+                            <div style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.subject || '(brak tematu)')}</div>
+                            <div style="font-size:11px; color:#666;">${escapeHtml(r.from || '')} ${r.date ? '· ' + escapeHtml(r.date) : ''}</div>
+                        </div>
+                        <div style="font-size:11px; color:#888; max-width:35%;">${(r.flags||[]).map(f => `<span class="flag">${escapeHtml(f)}</span>`).join(' ')}</div>
+                    </div>
+                `).join('');
+                loadStats();
+                loadHistory();
+            } catch (e) {
+                status.textContent = 'Błąd: ' + e.message;
+            } finally {
+                btn.disabled = false;
+            }
         }
 
         async function loadStats() {
